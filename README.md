@@ -29,7 +29,13 @@ dcboard GARDEN         # one project
 dcboard GARDEN-2       # one task
 ```
 
-At the first start there is no board, so dcboard asks for its name and a short name for its tasks, such as `GARDEN` for GARDEN-1. Then it makes the board, opens it and tells the basic keys.
+At the first start there is no board, so dcboard asks for its name and a short name for its tasks, such as `GARDEN` for GARDEN-1. Nothing is written before the last `Enter`.
+
+![The first start: the name The garden is typed, and GARDEN is suggested as the short name](docs/first.png)
+
+Then it opens the new board and tells the basic keys:
+
+![The new board, and over it a small window with the basic keys](docs/basics.png)
 
 The board is the first of these:
 
