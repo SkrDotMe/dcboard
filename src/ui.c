@@ -8,6 +8,7 @@
 
 #include "ui.h"
 
+#include <ctype.h>
 #include <errno.h>
 #include <limits.h>
 #include <poll.h>
@@ -135,6 +136,8 @@ static struct {
     int         npop, psel, ptop;
     const char *ask; /* a line to type */
     void      (*typed)(void); /* called when it changes */
+    int         first_step; /* there is no project yet: 1 its name is asked, 2 its key */
+    char        first_name[96];
     char        in[2048];
     size_t      at;
 
@@ -879,6 +882,17 @@ static void draw_task(void)
 
 /* --------------------------------------------------------- the whole screen */
 
+/* What is typed in a field, with the cursor. */
+static void draw_typed(int x, int y, int w)
+{
+    size_t from = 0;
+    int    cells, ok;
+    while (text_cells(g.in + from, g.at - from) >= w)
+        from += utf8_cluster((const unsigned char *)g.in + from, strlen(g.in + from), &cells, &ok);
+    scr_text(x, y, w, DK_BRIGHT, DK_PANEL, 0, g.in + from, strlen(g.in + from));
+    scr_cursor(x + text_cells(g.in + from, g.at - from), y);
+}
+
 static void draw_bars(void)
 {
     char s[80], len[24];
@@ -926,13 +940,7 @@ static void draw_bars(void)
     hit(0, 0, 12, 1, H_KEY, 'P', 0);
     if (g.ask) {
         x = 1 + scr_str(1, y, DK_ACCENT, DK_PANEL, P_BOLD, g.ask) + 1;
-        int    w = scr_w - x - 1;
-        size_t from = 0;
-        int    cells, ok;
-        while (text_cells(g.in + from, g.at - from) >= w)
-            from += utf8_cluster((const unsigned char *)g.in + from, strlen(g.in + from), &cells, &ok);
-        scr_text(x, y, w, DK_BRIGHT, DK_PANEL, 0, g.in + from, strlen(g.in + from));
-        scr_cursor(x + text_cells(g.in + from, g.at - from), y);
+        draw_typed(x, y, scr_w - x - 1);
         if (g.msg[0]) { /* what was wrong with it */
             scr_fill(0, y - 1, scr_w, 1, DK_BG);
             scr_text(1, y - 1, scr_w - 2, g.msg_role, DK_BG, 0, g.msg, strlen(g.msg));
@@ -1536,6 +1544,85 @@ static void draw_pop(void)
         scr_str(x + 2, y + h + 1, DK_DIM, DK_PANEL, 0, paint_ascii ? "v more" : "↓ more");
 }
 
+/* What the tasks of a project with this name could be called: its longest word. */
+static void key_of(const char *name, char out[11])
+{
+    size_t size = strlen(name), n = 0;
+    char  *s = xcalloc(size + 1, 1);
+    size = utf8_norm(name, size, s);
+    size_t   len = 0;
+    uint32_t cp;
+    for (size_t i = 0; i < size; i += n) { /* letters without their marks */
+        int k = utf8_decode((const unsigned char *)s + i, size - i, &cp);
+        n = k > 0 ? (size_t)k : 1;
+        s[len++] = k <= 0 ? ' ' : cp < 0x80 ? (char)cp : cp == 0xdf || cp == 0x161 ? 's' : cp == 0x17e ? 'z'
+                   : cp >= 0xe0 && cp <= 0xff ? "aaaaaaaceeeeiiiidnooooo ouuuuyty"[cp - 0xe0] : ' ';
+    }
+    size = len;
+    s[size] = out[0] = '\0';
+    for (size_t i = 0; i < size; i += n + !n) {
+        for (n = 0; i + n < size && isalnum((unsigned char)s[i + n]); n++)
+            ;
+        if (n < 2 || !isalpha((unsigned char)s[i]) || (n > 10 ? 10 : n) <= strlen(out))
+            continue;
+        snprintf(out, 11, "%.*s", (int)n, s + i);
+        for (char *c = out; *c; c++)
+            *c = (char)toupper((unsigned char)*c);
+    }
+    free(s);
+    if (!out[0])
+        strcpy(out, "TASK");
+}
+
+/* The first start: there is nothing to show, so a name is asked for. */
+static void draw_first(void)
+{
+    int         w = scr_w - 8 > 60 ? 60 : scr_w - 8, x = (scr_w - w) / 2, y = scr_h / 2 - 6, in = x + 13, at;
+    const char *home = getenv("HOME");
+    size_t      n = home ? strlen(home) : 0;
+    char        key[11], s[80];
+    key_of(g.in, key);
+    if (g.first_step == 2)
+        snprintf(key, sizeof key, "%.10s", strlen(g.in) < sizeof key ? g.in : "");
+    for (char *c = key; *c; c++)
+        *c = (char)toupper((unsigned char)*c);
+    scr_fill(0, 0, scr_w, 1, DK_PANEL);
+    scr_str(1, 0, DK_ACCENT, DK_PANEL, P_BOLD, "dcboard");
+    scr_str(x, y, DK_ACCENT, DK_BG, P_BOLD, "There are no boards yet");
+    scr_str(x, y + 1, DK_TEXT, DK_BG, 0, g.first_step == 1 ? "What is the name of the first one?"
+                                                           : "And a short name, which its tasks get?");
+    for (int i = 1; i <= 2; i++)
+        scr_str(x, y + 1 + 2 * i, i == g.first_step ? DK_ACCENT : DK_DIM, DK_BG, i == g.first_step ? P_BOLD : 0,
+                i == 1 ? "Name" : "Short name");
+    scr_fill(in - 1, y + 1 + 2 * g.first_step, w - 12, 1, DK_PANEL);
+    draw_typed(in, y + 1 + 2 * g.first_step, w - 14);
+    int hue = series((int)(hash_str(key) % 8) + 1);
+    if (g.first_step == 2)
+        scr_text(in, y + 3, w - 14, DK_TEXT, DK_BG, 0, g.first_name, strlen(g.first_name));
+    if ((g.first_step == 2 || g.in[strspn(g.in, " ")]) && project_valid(key, strlen(key))) {
+        if (g.first_step == 1)
+            scr_str(in, y + 5, hue, DK_BG, P_BOLD, key);
+        at = in + scr_str(in, y + 7, DK_DIM, DK_BG, 0, "Its tasks will be ");
+        snprintf(s, sizeof s, "%s-1", key);
+        at += scr_str(at, y + 7, hue, DK_BG, P_BOLD, s) + 1;
+        snprintf(s, sizeof s, "%s-2", key);
+        scr_str(at, y + 7, hue, DK_BG, P_BOLD, s);
+    }
+    at = in + scr_str(in, y + 8, DK_DIM, DK_BG, 0, "Kept in ");
+    if (n > 1 && !strncmp(g.dir, home, n) && g.dir[n] == '/')
+        at += scr_str(at, y + 8, DK_DIM, DK_BG, 0, "~");
+    else
+        n = 0;
+    scr_text(at, y + 8, scr_w - at - 1, DK_DIM, DK_BG, 0, g.dir + n, strlen(g.dir + n));
+    if (g.msg[0])
+        scr_text(x, y + 10, scr_w - x - 1, g.msg_role, DK_BG, 0, g.msg, strlen(g.msg));
+    scr_fill(0, scr_h - 1, scr_w, 1, DK_PANEL);
+    at = 1 + scr_str(1, scr_h - 1, DK_ACCENT, DK_PANEL, P_BOLD, "Enter") + 1;
+    at += scr_str(at, scr_h - 1, DK_DIM, DK_PANEL, 0, g.first_step == 1 ? "go on" : "make the board") + 3;
+    at += scr_str(at, scr_h - 1, DK_ACCENT, DK_PANEL, P_BOLD, "Esc") + 1;
+    scr_str(at, scr_h - 1, DK_DIM, DK_PANEL, 0, g.first_step == 1 ? "quit" : "back");
+}
+
 static void draw(void)
 {
     scr_clear();
@@ -1544,7 +1631,9 @@ static void draw(void)
         char s[80];
         snprintf(s, sizeof s, "The window is %d x %d; dcboard needs %d x %d", scr_w, scr_h, MIN_W, MIN_H);
         scr_str(0, 0, DK_WARN, DK_BG, 0, s);
-    } else {
+    } else if (g.first_step)
+        draw_first();
+    else {
         if (g.help)
             draw_help();
         else if (g.task)
@@ -1720,7 +1809,7 @@ static int next_key(kev_t *ev)
         int wait = -1;
         if (g.nbuf)
             wait = 40; /* the rest of a key, or was it Esc? */
-        else if (g.runs)
+        else if (g.runs && !g.first_step)
             wait = (int)(60 - (wall() - g.clock.from.t) % 60) * 1000;
         int can_load = !g.ask && !g.pop_title && !g.answering;
         if (g.stale && can_load && !g.nbuf)
@@ -2457,9 +2546,83 @@ static void themes(void)
     apply_theme(g.choice);
 }
 
+/* Makes a project and goes to it. */
+static int make_project(const char *key, const char *name)
+{
+    char msg[600] = "";
+    if (begin(0))
+        return -1;
+    int bad = act_project(&g.b, key, name, msg, sizeof msg);
+    finish(bad, msg, "%s", key);
+    if (!bad) {
+        say(DK_GOOD, "%s is new; n makes its first task", key);
+        g.prj = board_project(&g.b, key);
+        g.key[0] = '\0';
+        g.c = g.r = 0;
+        g.filter[0] = '\0';
+    }
+    return bad;
+}
+
+/* Cuts the spaces around what was typed. */
+static const char *trimmed(void)
+{
+    size_t n = strlen(g.in);
+    while (n && g.in[n - 1] == ' ')
+        g.in[--n] = '\0';
+    return g.in + strspn(g.in, " ");
+}
+
+/* The first start: asks for the name and the key of a project and makes it. Nothing is
+ * written before that. 0 if the user did not want one. */
+static int first_project(void)
+{
+    char key[11] = "", real[PATH_MAX];
+    g.in[0] = '\0';
+    for (g.first_step = 1; g.first_step;) {
+        if (!ask("Name")) { /* what is asked is told by draw_first */
+            if (g.first_step == 1 || g.quit)
+                return 0;
+            g.first_step = 1;
+            snprintf(g.in, sizeof g.in, "%s", g.first_name);
+            continue;
+        }
+        const char *s = trimmed();
+        if (g.first_step == 1) {
+            if (!*s)
+                say(DK_WARN, "the name is empty");
+            else if (strlen(s) >= sizeof g.first_name)
+                say(DK_WARN, "the name is too long");
+            else {
+                snprintf(g.first_name, sizeof g.first_name, "%s", s);
+                key_of(g.first_name, key);
+                snprintf(g.in, sizeof g.in, "%s", key);
+                g.first_step = 2;
+            }
+            continue;
+        }
+        int fits = strlen(s) < sizeof key;
+        snprintf(key, sizeof key, "%.10s", fits ? s : "");
+        for (char *c = key; *c; c++)
+            *c = *c >= 'a' && *c <= 'z' ? (char)(*c - 32) : *c;
+        if (!project_valid(key, strlen(key)))
+            say(DK_WARN, "it is 2-10 of A-Z and 0-9, beginning with a letter");
+        else if (mkdir_all(g.dir) || !realpath(g.dir, real))
+            say(DK_BAD, "%.300s: %s", g.dir, strerror(errno));
+        else {
+            memcpy(g.dir, real, sizeof g.dir);
+            if (!make_project(key, g.first_name))
+                g.first_step = 0;
+        }
+    }
+    arrange();
+    sums();
+    return 1;
+}
+
 static void new_project(void)
 {
-    char name[96], msg[600] = "";
+    char name[96];
     snprintf(g.in, sizeof g.in, "%s", "");
     if (!ask("New project, such as GARDEN The garden:"))
         return;
@@ -2479,17 +2642,7 @@ static void new_project(void)
     char key[11];
     snprintf(key, sizeof key, "%.10s", w);
     int long_key = strlen(w) >= sizeof key;
-    if (begin(0))
-        return;
-    int bad = act_project(&g.b, long_key ? "" : key, name, msg, sizeof msg);
-    finish(bad, msg, "%s", key);
-    if (!bad) {
-        say(DK_GOOD, "%s is new; n makes its first task", key);
-        g.prj = board_project(&g.b, key);
-        g.key[0] = '\0';
-        g.c = g.r = 0;
-        g.filter[0] = '\0';
-    }
+    make_project(long_key ? "" : key, name);
 }
 
 static void projects(void)
@@ -3020,7 +3173,7 @@ static void key(kev_t ev)
     }
 }
 
-int ui_run(const me_t *m, const char *dir, const char *open, int color, char *msg, size_t size)
+int ui_run(const me_t *m, const char *dir, int named, const char *open, int color, char *msg, size_t size)
 {
     struct dk_config c;
     sigset_t         set, before;
@@ -3031,13 +3184,17 @@ int ui_run(const me_t *m, const char *dir, const char *open, int color, char *ms
     g.by = BY_TASK;
     g.own_from = NO_DAY;
     g.watch = -1;
-    if (!realpath(dir, g.dir))
+    int missing = !realpath(dir, g.dir);
+    if (missing && (named || open || errno != ENOENT))
         return UI_NONE;
-    if (load()) {
+    if (missing)
+        snprintf(g.dir, sizeof g.dir, "%s", dir);
+    else if (load()) {
         snprintf(msg, size, "%s", g.msg);
         return UI_FAILED;
     }
-    if (!g.b.nprj) {
+    int first = !g.b.nprj;
+    if (first && open) {
         board_close(&g.b);
         return UI_NONE;
     }
@@ -3096,8 +3253,9 @@ int ui_run(const me_t *m, const char *dir, const char *open, int color, char *ms
         watch_begin();
         if (open && strchr(open, '-'))
             open_task();
-        while (next_key(&ev))
-            key(ev);
+        if (!first || first_project())
+            while (next_key(&ev))
+                key(ev);
         term_close();
     }
     if (g.sig >= 0)
@@ -3116,7 +3274,8 @@ int ui_run(const me_t *m, const char *dir, const char *open, int color, char *ms
     sb_free(&g.text);
     undo_free(&g.undo);
     scr_close();
-    board_close(&g.b);
+    if (g.loaded)
+        board_close(&g.b);
     if (bad)
         snprintf(msg, size, "the terminal cannot be used");
     return bad ? UI_FAILED : UI_OK;

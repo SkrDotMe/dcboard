@@ -8,7 +8,7 @@ starts the clock, and one that leaves it stops the clock.
 It follows the dcnotes model: plain files are the only truth, libc only, a
 single-threaded `poll()` loop, and only changed rows are sent to the terminal.
 
-**Status:** version 0.1.1. All phases of chapter 14 are done, and dcinstall and dcos
+**Status:** version 0.2.0. All phases of chapter 14 are done, and dcinstall and dcos
 know the program.
 Chapter 16 lists what has to be tried or decided.
 
@@ -409,6 +409,11 @@ file of a project; if it is a copy with the `uid` of another task, it gets a new
 
 The first line has the project and the views, the last one messages and keys. A clock is
 always at the right end of the first line. The smallest window is 60 × 16.
+
+If the board has no projects, as at the first start, `dcboard` asks for a name and then a key,
+which it suggests from the longest word of the name (`The garden` → `GARDEN`), makes the project
+and goes to it. Nothing is written before that, and `Esc` quits. A folder that was named
+but does not exist is still an error (chapter 3).
 
 ### 9.1 Board (`1`)
 

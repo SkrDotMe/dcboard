@@ -23,7 +23,7 @@
 #include "show.h"
 #include "ui.h"
 
-#define VERSION "0.1.1"
+#define VERSION "0.2.0"
 
 enum { X_OK_, X_FAIL, X_USAGE, X_NONE };
 
@@ -688,7 +688,7 @@ static int run(const opt_t *all, const me_t *m)
     if (named < 0)
         return fail(X_FAIL, "there is no home directory; tell the board with --board");
     if ((cmd == NONE || (!all->narg && !o.json && !o.all && !o.project)) && isatty(0) && isatty(1)) {
-        int r = ui_run(m, dir, cmd == NONE ? o.arg[0] : NULL, o.color, msg, sizeof msg);
+        int r = ui_run(m, dir, named, cmd == NONE ? o.arg[0] : NULL, o.color, msg, sizeof msg);
         if (r != UI_NONE)
             return r ? fail(r == UI_NOT_FOUND ? X_NONE : X_FAIL, "%s", msg) : X_OK_;
     }

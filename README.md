@@ -29,6 +29,8 @@ dcboard GARDEN         # one project
 dcboard GARDEN-2       # one task
 ```
 
+At the first start there is no board, so dcboard asks for its name and a short name for its tasks, such as `GARDEN` for GARDEN-1. Then it makes the board and opens it.
+
 The board is the first of these:
 
 1. the folder of `--board DIR`

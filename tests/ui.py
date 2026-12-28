@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ui.py BIN keys|times|look|random SEED|crash 0-2 - the screen. dcboard runs in a pseudo terminal."""
+"""ui.py BIN keys|times|look|first|random SEED|crash 0-2 - the screen. dcboard runs in a pseudo terminal."""
 import glob, os, random, shutil, subprocess, sys, tempfile, termios, time
 sys.path.insert(0, os.path.dirname(__file__))
 from term import Term
@@ -257,6 +257,80 @@ def views():
         t.key("3", "Enter", "1")
     t.key("q")
     ok("it ends", t.end() == 0)
+    t.close()
+
+
+def first():
+    """There is no board: a name is asked for."""
+    at(0)
+    home = T + "/home"
+    env = {k: v for k, v in ENV.items() if k != "DCBOARD_DIR"}
+    b = home + "/.local/share/dcboard"
+
+    def fresh():
+        shutil.rmtree(home, ignore_errors=True)
+        shutil.rmtree(D, ignore_errors=True)
+        os.makedirs(home)
+
+    fresh()
+    t = Term([BIN], env)
+    has("it tells", "There are no boards yet", t.text())
+    has("where", "Kept in ~/.local/share/dcboard", t.text())
+    has("not without a name", "the name is empty", t.key("Enter"))
+    has("a key from the name", "Its tasks will be GARDEN-1 GARDEN-2", t.key("The garden"))
+    t.key("Esc")
+    ok("Esc quits", t.end() == 0)
+    ok("nothing is made", not os.path.exists(b), os.listdir(home))
+    t.close()
+
+    t = Term([BIN], env)
+    t.key("The garden", "Enter")
+    has("the short name", "Short name   GARDEN", t.text())
+    has("back", "What is the name", t.key("Esc"))
+    has("the name is there still", "Name         The garden", t.text())
+    has("a bad key", "beginning with a letter", t.key("Enter", "C-u", "4x", "Enter"))
+    has("one that is too long", "beginning with a letter", t.key("C-u", "abcdefghijk", "Enter"))
+    ok("nothing is made yet", not os.path.exists(b), os.listdir(home))
+    for w, h in ((60, 16), (40, 10), (100, 30)):
+        t.resize(w, h)
+        has(f"in {w} x {h}", "needs 60" if w < 60 else "Kept in", t.text())
+    s = t.key("C-u", "plot", "Enter")
+    ok("it is made and open", s.startswith(" PLOT  The garden") and "Backlog 0" in s, s)
+    has("what next", "PLOT is new; n makes its first task", s)
+    has("a task", "PLOT-1 is new", t.key("n", "seeds", "Enter"))
+    has("the clock", "PLOT-1 0:00", t.key("Space"))
+    t.key("q")
+    ok("it ends", t.end() == 0)
+    t.close()
+    t = Term([BIN], env)
+    has("the next start is the board", "PLOT-1", t.text())
+    t.close()
+
+    for name, key in (("Kotity\u00f6t 2026", "KOTITYOT"), ("\u65e5\u672c", "TASK"), ("a b", "TASK"), ("3D prints", "PRINTS"),
+                      ("Extraordinarily", "EXTRAORDIN"), ("C # 1 = 2", "TASK")):
+        fresh()
+        t = Term([BIN], env)
+        s = t.key(name, "Enter", "Enter").split("\n")[0]
+        ok("name " + name, s.startswith(f" {key}  {name}"), s)
+        t.close()
+
+    # a folder that was named: it is used if it is there
+    fresh()
+    p = subprocess.run(["script", "-qec", BIN, "/dev/null"], env=ENV, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    ok("a named folder is not made", p.returncode == 3 and "No such file" in p.stdout and not os.path.exists(D), p)
+    os.makedirs(D)
+    t = Term([BIN], ENV)
+    has("an empty one", "Kept in " + D[:20], t.text())
+    has("gets a board", "HOME is new", t.key("home", "Enter", "Enter"))
+    ok("there", os.path.exists(D + "/projects/HOME/project"))
+    t.close()
+
+    # it cannot be written
+    fresh()
+    with open(home + "/.local", "w"):
+        pass
+    t = Term([BIN], env)
+    ok("a file in the way is told", "ot a directory" in t.text() or "ot a directory" in t.key("x y garden", "Enter", "Enter"), t.text())
     t.close()
 
 
@@ -725,6 +799,8 @@ try:
         questions()
     elif MODE == "look":
         look()
+    elif MODE == "first":
+        first()
     elif MODE == "random":
         rand(int(sys.argv[3]))
     else:
