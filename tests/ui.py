@@ -296,15 +296,31 @@ def first():
         has(f"in {w} x {h}", "needs 60" if w < 60 else "Kept in", t.text())
     s = t.key("C-u", "plot", "Enter")
     ok("it is made and open", s.startswith(" PLOT  The garden") and "Backlog 0" in s, s)
-    has("what next", "PLOT is new; n makes its first task", s)
+    has("the basics are told", "PLOT is ready. The basics:", s)
+    has("and where there is more", "help: all keys", s)
+    t.resize(60, 16)
+    ok("it fits in a small window", "is ready" in t.text() and "Enter close" in t.text(), t.text())
+    t.resize(100, 30)
+    s = t.key("x")
+    ok("any key closes it and does nothing else", "The basics" not in s and "PLOT is new; n makes its first task" in s, s)
     has("a task", "PLOT-1 is new", t.key("n", "seeds", "Enter"))
     has("the clock", "PLOT-1 0:00", t.key("Space"))
     t.key("q")
     ok("it ends", t.end() == 0)
     t.close()
     t = Term([BIN], env)
-    has("the next start is the board", "PLOT-1", t.text())
+    ok("the next start is the board", "PLOT-1" in t.text() and "The basics" not in t.text(), t.text())
     t.close()
+
+    for how, want in (("n", "New in SHED, Backlog:"), ("?", "Everywhere"), ("m", "New task in this column"),
+                      ("Esc", "SHED is new"), ("Enter", "SHED is new"), ("q", "SHED is new"),
+                      ("click help: all", "Everywhere"), ("click make a task", "New in SHED"), ("click 4 Report", "SHED is new")):
+        fresh()
+        t = Term([BIN], env)
+        t.key("Shed", "Enter", "Enter")
+        s = t.click(how[6:]) if how.startswith("click ") else t.key(how)
+        ok("the window: " + how, want in s and "The basics" not in s and t.p.poll() is None, s)
+        t.close()
 
     for name, key in (("Kotity\u00f6t 2026", "KOTITYOT"), ("\u65e5\u672c", "TASK"), ("a b", "TASK"), ("3D prints", "PRINTS"),
                       ("Extraordinarily", "EXTRAORDIN"), ("C # 1 = 2", "TASK")):

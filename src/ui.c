@@ -138,6 +138,7 @@ static struct {
     void      (*typed)(void); /* called when it changes */
     int         first_step; /* there is no project yet: 1 its name is asked, 2 its key */
     char        first_name[96];
+    int         intro; /* the window that tells the basics is open */
     char        in[2048];
     size_t      at;
 
@@ -1544,6 +1545,42 @@ static void draw_pop(void)
         scr_str(x + 2, y + h + 1, DK_DIM, DK_PANEL, 0, paint_ascii ? "v more" : "↓ more");
 }
 
+/* A small window over the first board: what is done with it, and where to find more. */
+static void draw_intro(void)
+{
+    static const struct {
+        int         key; /* what a click on the row does */
+        const char *name, *what;
+    } ROW[] = {{'n', "n", "make a task"},
+               {0, "Enter", "open a task, to read or change it"},
+               {0, "H L", "move it to another column"},
+               {0, "", "In progress starts its clock"},
+               {0, "Space", "start or stop the clock"},
+               {0, "u", "undo"},
+               {0, NULL, NULL},
+               {'m', "m", "a menu of what can be done"},
+               {'?', "?", "help: all keys"}};
+    const project_t *p = &g.b.prj[g.prj < 0 ? 0 : g.prj];
+    int              rows = (int)ARRAY_LEN(ROW), w = 50, h = rows + 5, x = (scr_w - w) / 2, y = (scr_h - h) / 2;
+    g.nhit = 0;
+    hit(0, 0, scr_w, scr_h, H_KEY, KEY_ESC, 0); /* a click anywhere else closes it */
+    scr_fill(x, y, w, h, DK_PANEL);
+    int at = x + 3 + scr_str(x + 3, y + 1, series(p->color), DK_PANEL, P_BOLD, p->key);
+    scr_str(at + 1, y + 1, DK_BRIGHT, DK_PANEL, P_BOLD, "is ready. The basics:");
+    for (int i = 0; i < rows; i++) {
+        if (!ROW[i].name)
+            continue;
+        int more = i >= rows - 2;
+        scr_str(x + 3, y + 3 + i, more ? DK_GOOD : DK_ACCENT, DK_PANEL, P_BOLD, ROW[i].name);
+        scr_str(x + 11, y + 3 + i, ROW[i].name[0] ? DK_TEXT : DK_DIM, DK_PANEL, 0, ROW[i].what);
+        if (ROW[i].key)
+            hit(x, y + 3 + i, w, 1, H_KEY, ROW[i].key, 0);
+    }
+    at = x + w - 14;
+    at += scr_str(at, y + h - 1, DK_ACCENT, DK_PANEL, P_BOLD, "Enter") + 1;
+    scr_str(at, y + h - 1, DK_DIM, DK_PANEL, 0, "close");
+}
+
 /* What the tasks of a project with this name could be called: its longest word. */
 static void key_of(const char *name, char out[11])
 {
@@ -1655,6 +1692,8 @@ static void draw(void)
         }
         if (g.pop_title)
             draw_pop();
+        if (g.intro)
+            draw_intro();
     }
     scr_flush();
 }
@@ -3253,9 +3292,19 @@ int ui_run(const me_t *m, const char *dir, int named, const char *open, int colo
         watch_begin();
         if (open && strchr(open, '-'))
             open_task();
-        if (!first || first_project())
-            while (next_key(&ev))
+        if (!first || first_project()) {
+            g.intro = first;
+            while (next_key(&ev)) {
+                if (g.intro) {
+                    if (ev.key == KEY_MOUSE)
+                        continue; /* such as the wheel; a click is a key already */
+                    g.intro = 0;
+                    if (ev.key != 'n' && ev.key != 'm' && ev.key != '?')
+                        continue; /* any key closes it, and these do also what it told */
+                }
                 key(ev);
+            }
+        }
         term_close();
     }
     if (g.sig >= 0)
