@@ -8,7 +8,7 @@ starts the clock, and one that leaves it stops the clock.
 It follows the dcnotes model: plain files are the only truth, libc only, a
 single-threaded `poll()` loop, and only changed rows are sent to the terminal.
 
-**Status:** version 0.1.0. All phases of chapter 14 are done, and dcinstall and dcos
+**Status:** version 0.1.1. All phases of chapter 14 are done, and dcinstall and dcos
 know the program.
 Chapter 16 lists what has to be tried or decided.
 
@@ -706,7 +706,7 @@ before the views are made, as changing them later is expensive.
 
 After version 0.1, in this order:
 
-1. **dcos:** the running task on the panel, read from `now`. This is a change in dcos.
+1. **dcos** ✓**:** the running task is on its panel since dcos 0.25, read from `now`.
 2. **git:** `repo = PATH` for a project in the user's own settings. Commits that mention
    `SPARK-42` are shown in the task. `git log` is run directly, not through a shell.
 3. **dcnotes:** `[[note]]` in a task opens it in dcnotes.

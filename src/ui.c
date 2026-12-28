@@ -3053,7 +3053,9 @@ int ui_run(const me_t *m, const char *dir, const char *open, int color, char *ms
             memcpy(g.key, g.b.item[i].key, sizeof g.key);
     } else if (g.b.nprj == 1)
         g.prj = 0;
-    /* It begins from where the work is. */
+    /* It begins from where the work is, not from the first card that load() chose. */
+    if (!open)
+        g.key[0] = '\0';
     for (int i = 0; !g.key[0] && !open && i < g.b.nitem; i++)
         if (g.b.item[i].running)
             memcpy(g.key, g.b.item[i].key, sizeof g.key);

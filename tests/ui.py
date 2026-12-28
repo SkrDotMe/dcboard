@@ -428,6 +428,12 @@ def look():
     with open(T + "/home/.config/dcboard/config", "w") as g:
         g.write("")
 
+    sh("start", "AB-3")
+    t = Term([BIN], ENV)
+    ok("it begins from the running task", any("▌AB-3" in x for x in t.text().split("\n")), t.text())
+    t.close()
+    sh("stop")
+
     # many tasks in a small window
     for i in range(30):
         sh("add", f"more {i}", "-p", "AB")
