@@ -65,6 +65,7 @@ test-release: build/release
 	python3 tests/ui.py build/release times
 	python3 tests/ui.py build/release look
 	python3 tests/ui.py build/release first
+	python3 tests/ui.py build/release today
 test-clock: dcboard-test
 	sh tests/clock.sh ./dcboard-test
 test-crash: crash-1 crash-2 crash-3 crash-4 crash-5 crash-6 crash-7 \
@@ -73,8 +74,8 @@ crash-%: dcboard-test
 	sh tests/crash.sh ./dcboard-test $*
 test-many: dcboard-test
 	sh tests/many.sh ./dcboard-test
-test-ui: ui-keys ui-times ui-look ui-first ui-crash-0 ui-crash-1 ui-crash-2 ui-random-1 ui-random-2 ui-random-3
-ui-keys ui-times ui-look ui-first: ui-%: dcboard-test
+test-ui: ui-keys ui-times ui-look ui-today ui-first ui-crash-0 ui-crash-1 ui-crash-2 ui-random-1 ui-random-2 ui-random-3
+ui-keys ui-times ui-look ui-today ui-first: ui-%: dcboard-test
 	python3 tests/ui.py ./dcboard-test $*
 ui-crash-%: dcboard-test
 	python3 tests/ui.py ./dcboard-test crash $*

@@ -79,7 +79,7 @@ int board_count(const board_t *b, int prj, int col);
  * were left behind. */
 void board_check(board_t *b);
 
-/* 1 if the task has all the words (DESIGN.md, chapter 9.6). text is the whole
+/* 1 if the task has all the words (DESIGN.md, chapter 9.7). text is the whole
  * file, or NULL. A word that means nothing gives -1. */
 int board_match(const board_t *b, const item_t *it, char *const *word, int n, const char *text,
                 size_t ntext);

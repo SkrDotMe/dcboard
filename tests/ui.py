@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ui.py BIN keys|times|look|first|random SEED|crash 0-2 - the screen. dcboard runs in a pseudo terminal."""
+"""ui.py BIN keys|times|look|today|first|random SEED|crash 0-2 - the screen. dcboard runs in a pseudo terminal."""
 import glob, os, random, shutil, subprocess, sys, tempfile, termios, time
 sys.path.insert(0, os.path.dirname(__file__))
 from term import Term
@@ -257,6 +257,73 @@ def views():
         t.key("3", "Enter", "1")
     t.key("q")
     ok("it ends", t.end() == 0)
+    t.close()
+
+
+def today_view():
+    make()
+    sh("project", "HO", "Home")
+    with open(D + "/projects/HO/project") as g:
+        old = g.read()
+    with open(D + "/projects/HO/project", "w") as g:
+        g.write(old.replace("backlog doing review done", "idea making ready").replace("title.doing = In progress\n", "")
+                .replace("clock = doing", "clock = making").replace("done = done", "done = ready"))
+    t = Term([BIN, "AB"], ENV)
+    has("nothing to do", "Nothing is due", t.key("5"))
+    has("back to the board", "Backlog 4", t.key("Esc"))
+    sh("add", "late one", "-p", "AB", "--due", "2025-12-20")                              # AB-5
+    sh("add", "later one", "-p", "HO", "--due", "2025-12-01")                             # HO-1
+    sh("add", "for today", "-p", "HO", "--due", "today")                                  # HO-2
+    sh("add", "urgent today", "-p", "AB", "--due", "today", "--priority", "urgent")       # AB-6
+    sh("add", "tomorrow", "-p", "AB", "--due", "tomorrow")                                # AB-7
+    sh("add", "finished", "-p", "AB", "-c", "done", "--due", "2025-12-01")                # AB-8
+    sh("add", "making it", "-p", "HO", "-c", "making")                                    # HO-3
+    sh("log", "AB-5", "today", "8:00-8:45")
+    sh("log", "AB-5", "yesterday", "8:00-9:00")
+    sh("log", "AB-3", "today", "9:00-9:30")
+    sh("start", "AB-4")
+    t.key("r")
+    s = t.key("5")
+    rows_ = lambda: [x.lstrip("\u258c ").split()[0] for x in t.text().split("\n")[4:-1] if x.strip()]
+    want = ["Late", "HO-1", "AB-5", "Due", "AB-6", "HO-2", "In", "AB-4", "HO-3", "Done", "AB-8"]
+    ok("the parts and their order", rows_() == want, s)
+    ok("the day and its time", "Tue 23 December 2025" in s and s.split("\n")[2].endswith("1:15"), s)
+    has("of all projects", "All 2 projects", s.split("\n")[0])
+    row = next(x for x in s.split("\n") if "AB-5" in x)
+    ok("the time of today, and all of it", row.split()[-2:] == ["1:45", "0:45"], row)
+    has("the first is chosen or the same as before", "\u258c", s)
+    t.key("Home")
+    has("a task of another project", "HO-1 \u2192 Making", t.key("L"))
+    ok("by its own columns", "status: making" in files()["HO-1.md"].decode(), files()["HO-1.md"])
+    has("it is still here", "\u258cHO-1", t.text())
+    has("undo", "Undone", t.key("u"))
+    has("a new date", "HO-1", t.key("d", "C-u", "+3d", "Enter"))
+    ok("it is not of today any more", "HO-1" not in rows_() and rows_()[:2] == ["Late", "AB-5"], t.text())
+    has("open", "Title      late one", t.key("Home", "Enter"))
+    ok("and back", "Late" in t.key("Esc"), t.text())
+    has("done with it", "AB-5 \u2192 Done", t.key("L", "L", "L"))
+    ok("it is in the last part", rows_()[0] == "Due" and "AB-5" in rows_()[rows_().index("Done"):], t.text())
+    t.key("Home")
+    has("the end", "\u258cAB-8", t.key("End"))
+    has("a click chooses", "\u258cAB-6", t.click("AB-6"))
+    has("a double click opens", "Title      urgent today", t.click("AB-6", 2))
+    t.key("Esc")
+    has("a project opens the board", "Home", t.key("P", "End", "Up", "Enter").split("\n")[0])
+    has("the tab", "Due today", t.click("5 Today"))
+    has("the week after it is this week", "December 2025", t.key("3"))
+    t.key("5")
+    for w, h in ((60, 16), (75, 16), (84, 20), (137, 40)):
+        t.resize(w, h)
+        ok(f"in {w} x {h}", "Due today" in t.key("Home") and "5 Today" in t.text() and "\u258c" in t.text(), t.text())
+        t.key("End")
+        ok(f"in {w} x {h} the last one", "\u258cAB-8" in t.text() or "\u258cAB-5" in t.text(), t.text())
+        ok(f"in {w} x {h} the same when all is sent again", t.cell == t.redrawn(), t.text())
+    t.close()
+    # after midnight
+    at(86400)
+    t = Term([BIN], ENV)
+    s = t.key("5")
+    ok("tomorrow", "Wed 24" in s and "AB-7" in s and "Done today" not in s and s.index("AB-6") < s.index("Due today"), s)
     t.close()
 
 
@@ -695,7 +762,7 @@ KEYS = ["L", "H", "J", "K", "Space", "x", "Up", "Down", "Left", "Right", "Up", "
 
 def one(r):
     """The keys of one thing to do."""
-    k = r.randrange(50)
+    k = r.randrange(53)
     if k < 14:
         return [KEYS[k]]
     return [["n", r.choice(["one", "日本語 on pitkä otsikko", 'a "b": c', "x" * 90]), "Enter"],
@@ -709,7 +776,8 @@ def one(r):
             ["4", r.choice(["b", "w", "[", "]"]), "Enter"], ["Esc"], ["JUMP", "Tab", "d"], ["JUMP", "Tab", "o", "ab-3", "Enter"],
             ["JUMP", "Tab", "k"], ["JUMP", "Space"], ["Tab", "e", "C-u", "10:00-10:20", "Enter", "Esc"], ["Esc", "Esc", "1"],
             ["2"], ["2", r.choice(["o", "End", "Up"]), "Enter", "Esc"], ["/", r.choice(["a", "#b", "-task", "!high", "zz"]), "Enter"],
-            ["Esc", "1", "/", "tas", "Esc"], ["?", "PgDn", "Esc"], ["DRAG"], ["DRAG"], ["DRAG"], ["CLICK"], ["CLICK", "CLICK"]][k - 14]
+            ["Esc", "1", "/", "tas", "Esc"], ["?", "PgDn", "Esc"], ["DRAG"], ["DRAG"], ["DRAG"], ["CLICK"], ["CLICK", "CLICK"],
+            ["5"], ["5", r.choice(["Down", "End", "Home"]), "Enter", "Esc"], ["5", r.choice(["L", "H", "Space", "x", "o", "J"])]][k - 14]
 
 
 def rand(seed):
@@ -815,6 +883,8 @@ try:
         questions()
     elif MODE == "look":
         look()
+    elif MODE == "today":
+        today_view()
     elif MODE == "first":
         first()
     elif MODE == "random":

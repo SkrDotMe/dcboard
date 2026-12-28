@@ -53,7 +53,7 @@ If a folder that you named is not there, the program says so and does not open a
 
 | Key | Action | Key | Action |
 | --- | --- | --- | --- |
-| `1` `2` `3` `4` | Board, list, week, report | `Enter` `Esc` | Open, back |
+| `1` `2` `3` `4` `5` | Board, list, week, report, today | `Enter` `Esc` | Open, back |
 | arrows or `h` `j` `k` `l` | Choose | `n` | New task in this column |
 | `H` `L` or `Shift-←` `→` | Move to another column | `J` `K` or `Shift-↓` `↑` | Move in the column |
 | `Space` | Start or stop the clock | `a` | Add time afterwards |
@@ -74,6 +74,12 @@ The mouse chooses with a click, opens with a double click and drags cards. Hold 
 The board shows the tasks finished in the last 14 days. The list has all of them:
 
 ![The list by priority, with the status, due date and time of each task](docs/list.png)
+
+### Today
+
+`5` shows what there is to do today in all projects: what is late, due today, in progress and done today. The last column is the time of today, and its total is at the top. The keys for a task work here too, such as `Space` for the clock, `H` `L` to move it and `d` for a new due date.
+
+![Today: tasks of two projects under the headings Late, Due today, In progress and Done today, with the time of each](docs/today.png)
 
 ### Finding
 

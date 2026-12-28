@@ -23,7 +23,7 @@
 #include "show.h"
 #include "ui.h"
 
-#define VERSION "0.2.1"
+#define VERSION "0.3.0"
 
 enum { X_OK_, X_FAIL, X_USAGE, X_NONE };
 

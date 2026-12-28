@@ -49,7 +49,8 @@ typedef struct {
 } vcol_t;
 
 enum { L_BLANK, L_HEAD, L_FIELD, L_TEXT, L_CHECK, L_ENTRY, L_MOVE };
-enum { V_BOARD, V_LIST, V_WEEK, V_DAY, V_REPORT };
+enum { V_BOARD, V_LIST, V_WEEK, V_DAY, V_REPORT, V_TODAY };
+enum { T_LATE, T_DUE, T_DOING, T_DONE, T_COUNT }; /* the parts of today */
 enum { O_COLUMN, O_DUE, O_PRIO, O_TIME, O_KEY, O_COUNT };
 
 /* A place on the screen that the mouse can click. The last one drawn is on top. */
@@ -917,19 +918,26 @@ static void draw_bars(void)
         x += scr_str(x, 0, series(g.clock.color), DK_PANEL, P_BOLD, g.clock.task.key);
         scr_str(x + 1, 0, g.ngap ? DK_WARN : DK_GOOD, DK_PANEL, P_BOLD, len);
     }
-    static const char *const TAB[][2] = {{"1", "Board"}, {"2", "List"}, {"3", "Week"}, {"4", "Report"}};
-    int wide = 0, on = g.view < V_DAY ? g.view : g.view - 1;
-    for (int i = 0; i < 4; i++)
+    static const char *const TAB[][2] = {{"1", "Board"}, {"2", "List"}, {"3", "Week"}, {"4", "Report"},
+                                         {"5", "Today"}};
+    int wide = 0, on = g.view < V_DAY ? g.view : g.view - 1, n = ARRAY_LEN(TAB), brief = 0;
+    for (int i = 0; i < n; i++)
         wide += (int)strlen(TAB[i][1]) + 4;
+    if (right <= wide + 16) { /* only the numbers of the others */
+        brief = 1;
+        wide = 3 * n + (int)strlen(TAB[on][1]) + 1;
+    }
     if (right > wide + 16) {
         right -= wide;
-        for (int i = 0, at = right; i < 4; i++) {
-            hit(at, 0, (int)strlen(TAB[i][1]) + 2, 1, H_KEY, TAB[i][0][0], 0);
-            at += scr_str(at, 0, i == on ? DK_ACCENT : DK_DIM, DK_PANEL, i == on ? P_BOLD : 0, TAB[i][0]) + 1;
-            at += scr_str(at, 0, i == on ? DK_ACCENT : DK_DIM, DK_PANEL, i == on ? P_BOLD : 0, TAB[i][1]) + 2;
+        for (int i = 0, at = right; i < n; i++) {
+            int role = i == on ? DK_ACCENT : DK_DIM, attr = i == on ? P_BOLD : 0, name = !brief || i == on;
+            hit(at, 0, name ? (int)strlen(TAB[i][1]) + 2 : 1, 1, H_KEY, TAB[i][0][0], 0);
+            at += scr_str(at, 0, role, DK_PANEL, attr, TAB[i][0]) + (name ? 1 : 2);
+            if (name)
+                at += scr_str(at, 0, role, DK_PANEL, attr, TAB[i][1]) + 2;
         }
     }
-    if (g.prj >= 0) {
+    if (g.prj >= 0 && (g.view != V_TODAY || g.b.nprj == 1)) { /* today is of all */
         const project_t *p = &g.b.prj[g.prj];
         x = 1 + scr_str(1, 0, series(p->color), DK_PANEL, P_BOLD, p->key);
         if (strcmp(p->name, p->key))
@@ -956,6 +964,8 @@ static void draw_bars(void)
         {"Space", "clock"}, {"/", "find"}, {"u", "undo"}, {"m", "menu"}, {"?", "help"}, {"q", "quit"}};
     static const char *const LIST[][2] = {{"Enter", "open"}, {"o", "order"}, {"/", "find"}, {"Space", "clock"},
         {"u", "undo"}, {"m", "menu"}, {"?", "help"}, {"Esc", "back"}, {NULL, NULL}};
+    static const char *const TODAY[][2] = {{"Enter", "open"}, {"Space", "clock"}, {"H L", "move"},
+        {"d", "due date"}, {"a", "add time"}, {"u", "undo"}, {"Esc", "back"}, {"?", "help"}, {NULL, NULL}};
     static const char *const HELP[][2] = {{"Esc", "back"}, {NULL, NULL}};
     static const char *const TASK[][2] = {{"Enter", "change or tick"}, {"e", "text"}, {"H L", "move"},
         {"Space", "clock"}, {"u", "undo"}, {"m", "menu"}, {"Esc", "back"}, {"?", "help"}, {NULL, NULL}};
@@ -968,7 +978,7 @@ static void draw_bars(void)
     x = 1;
     for (int i = 0; i < 9; i++) {
         const char *const *h = g.help ? HELP[i] : g.task ? TASK[i] : g.view == V_WEEK ? WEEK[i] : g.view == V_DAY ? DAY[i]
-                               : g.view == V_REPORT ? REP[i] : g.view == V_LIST ? LIST[i] : HINT[i];
+                               : g.view == V_REPORT ? REP[i] : g.view == V_LIST ? LIST[i] : g.view == V_TODAY ? TODAY[i] : HINT[i];
         if (!h[0])
             break;
         if (x + (int)(strlen(h[0]) + strlen(h[1])) + 1 >= scr_w)
@@ -1036,6 +1046,9 @@ static void draw_question(void)
 
 /* ------------------------------------------------------ the week and the report */
 
+/* These have tasks of the list on their rows. */
+static int is_list(void) { return g.view == V_LIST || g.view == V_TODAY; }
+
 static int today(void) { return day_shifted(when_local(g.b.now), g.m->day_start); }
 
 static int by_order(const void *x, const void *y)
@@ -1055,16 +1068,41 @@ static int by_order(const void *x, const void *y)
     return d ? d : i - k; /* by project, column and rank */
 }
 
+/* The part of today that a task is in, or -1. */
+static int part_of(const item_t *it)
+{
+    if (is_done(it))
+        return it->t.done == g.b.today ? T_DONE : -1;
+    if (it->t.due != NO_DAY && it->t.due <= g.b.today)
+        return it->t.due < g.b.today ? T_LATE : T_DUE;
+    return it->running || (it->col >= 0 && g.b.prj[it->prj].col[it->col].clock) ? T_DOING : -1;
+}
+
+static int by_part(const void *x, const void *y)
+{
+    int           i = *(const int *)x, k = *(const int *)y;
+    const item_t *a = &g.b.item[i], *b = &g.b.item[k];
+    int           p = part_of(a), d = p - part_of(b);
+    if (!d && p == T_LATE)
+        d = (a->t.due > b->t.due) - (a->t.due < b->t.due);
+    if (!d && p != T_DONE)
+        d = b->running - a->running;
+    if (!d && p != T_DONE)
+        d = b->t.prio - a->t.prio;
+    return d ? d : i - k;
+}
+
 static void make_list(void)
 {
     int found = -1;
     g.list = xrealloc(g.list, (size_t)(g.b.nitem + 1) * sizeof *g.list);
     g.nlist = 0;
     for (int i = 0; i < g.b.nitem; i++)
-        if (g.pass[i] && (g.prj < 0 || g.b.item[i].prj == g.prj))
+        if (g.view == V_TODAY ? part_of(&g.b.item[i]) >= 0 /* of all projects */
+                              : g.pass[i] && (g.prj < 0 || g.b.item[i].prj == g.prj))
             g.list[g.nlist++] = i;
     if (g.nlist)
-        qsort(g.list, (size_t)g.nlist, sizeof *g.list, by_order);
+        qsort(g.list, (size_t)g.nlist, sizeof *g.list, g.view == V_TODAY ? by_part : by_order);
     for (int i = 0; i < g.nlist; i++)
         if (!strcmp(g.b.item[g.list[i]].key, g.key))
             found = i;
@@ -1101,6 +1139,13 @@ static void sums(void)
         report_make(&g.rep, &g.b, &q);
         if (g.rsel >= g.rep.nrow)
             g.rsel = g.rep.nrow ? g.rep.nrow - 1 : 0;
+        return;
+    }
+    if (g.view == V_TODAY) {
+        q.prj = -1;
+        q.from = q.to = today();
+        report_make(&g.rep, &g.b, &q);
+        make_list();
         return;
     }
     q.from = g.view == V_WEEK ? g.day - day_week(g.day) : g.day;
@@ -1147,7 +1192,7 @@ static void choose_task(void)
 {
     int item = g.view == V_WEEK && g.week                   ? g.week[g.wsel].item
                : g.view == V_DAY && g.rep.nslice             ? g.rep.slice[g.dsel].e->item
-               : g.view == V_LIST && g.nlist                 ? g.list[g.lsel]
+               : is_list() && g.nlist                         ? g.list[g.lsel]
                : g.view == V_REPORT && g.rsel < g.rep.nrow ? g.rep.row[g.rsel].item : -1;
     g.key[0] = '\0';
     if (item >= 0)
@@ -1156,7 +1201,7 @@ static void choose_task(void)
 
 static void show_view(int view)
 {
-    if (g.view <= V_LIST && view > V_LIST) {
+    if ((g.view <= V_LIST || g.view == V_TODAY) && view > V_LIST && view != V_TODAY) {
         g.day = today();
         memcpy(g.wkey, g.key, sizeof g.wkey); /* the chosen card, if it has time */
         g.wsel = 0;
@@ -1279,53 +1324,81 @@ static void draw_week(void)
         scr_str(1, 6 + rows, DK_DIM, DK_BG, 0, paint_ascii ? "v more" : "↓ more");
 }
 
+/* Where the columns of a list are; ws and wt are 0 if there is no room for them. */
+typedef struct {
+    int wkey, xn, xs, ws, xd, wd, wt, end;
+} cols_t;
+
+static cols_t list_cols(int narrow_status, int end)
+{
+    cols_t c = {.wkey = 8, .wt = end >= 74 ? 13 : 0, .wd = 14, .end = end};
+    for (int i = 0; i < g.nlist; i++) {
+        int n = (int)strlen(g.b.item[g.list[i]].key);
+        c.wkey = n > c.wkey ? n : c.wkey;
+    }
+    c.ws = scr_w >= 76 ? 16 : narrow_status;
+    c.xd = end - c.wt - c.wd;
+    c.xs = c.xd - c.ws;
+    c.xn = 1 + c.wkey + 5;
+    return c;
+}
+
+static void list_head(const cols_t *c, int y)
+{
+    if (c->ws)
+        scr_str(c->xs, y, DK_DIM, DK_BG, 0, "Status");
+    scr_str(c->xd, y, DK_DIM, DK_BG, 0, "Due");
+    if (c->wt)
+        right_at(c->end, y, DK_DIM, DK_BG, 0, "Time");
+    scr_str(c->xn, y, DK_DIM, DK_BG, 0, "Title");
+}
+
+/* The n:th task of the list. Returns the background of the row. */
+static int list_row(const cols_t *c, int n, int y)
+{
+    char          due[40], time[64];
+    const item_t *it = &g.b.item[g.list[n]];
+    int           sel = n == g.lsel, bg = sel ? DK_SEL_BG : DK_BG, done = is_done(it);
+    const char   *t = it->t.err[0] ? it->t.err : it->t.title;
+    hit(0, y, scr_w, 1, H_ROW, n, 0);
+    if (sel) {
+        scr_fill(0, y, scr_w - 1, 1, bg);
+        scr_str(0, y, DK_ACCENT, bg, P_BOLD, paint_ascii ? "|" : "▌");
+    }
+    scr_str(1, y, sel ? DK_SEL_FG : series(g.b.prj[it->prj].color), bg, P_BOLD, it->key);
+    if (it->running)
+        scr_str(c->wkey + 2, y, DK_GOOD, bg, P_BOLD, sign(S_RUN));
+    if (it->t.err[0] || PRIO_SIGN[it->t.prio] >= 0)
+        scr_str(c->wkey + 3, y, it->t.err[0] ? DK_BAD : plain(PRIO_ROLE[it->t.prio]), bg, P_BOLD,
+                sign(it->t.err[0] ? S_NOTE : PRIO_SIGN[it->t.prio]));
+    scr_text(c->xn, y, c->xs - c->xn - 1, it->t.err[0] ? DK_BAD : sel ? DK_SEL_FG : done ? DK_DIM : DK_TEXT, bg,
+             sel ? P_BOLD : 0, t, strlen(t));
+    const project_t *p = &g.b.prj[it->prj];
+    const char      *s = it->col < 0 ? it->t.status : p->col[it->col].title;
+    if (c->ws)
+        scr_text(c->xs, y, c->ws - 1, col_role(p, it->col), bg, 0, s, strlen(s));
+    due_text(&g.b, it, due, sizeof due);
+    scr_text(c->xd, y, c->wd - 1, plain(due_role(&g.b, it)), bg, 0, due, strlen(due));
+    time_text(it, time, sizeof time);
+    if (c->wt)
+        right_at(c->end, y, plain(time_role(it)), bg, 0, time);
+    return bg;
+}
+
 static void draw_list(void)
 {
     static const char *const ORDER[O_COUNT] = {"column", "due date", "priority", "time", "number"};
-    char s[96], due[40], time[64];
-    int  h = bottom() - 5, wkey = 8, wt = scr_w >= 76 ? 13 : 0, wd = 14, ws = scr_w >= 76 ? 16 : 13;
-    int  xt = scr_w - 2 - wt, xd = xt - wd, xs = xd - ws;
+    char   s[96];
+    int    h = bottom() - 5;
+    cols_t c = list_cols(13, scr_w - 2);
     snprintf(s, sizeof s, "%d task%s by %s", g.nlist, g.nlist == 1 ? "" : "s", ORDER[g.order]);
     scr_str(1, 2, DK_ACCENT, DK_BG, P_BOLD, s);
-    for (int i = 0; i < g.nlist; i++) {
-        int n = (int)strlen(g.b.item[g.list[i]].key);
-        wkey = n > wkey ? n : wkey;
-    }
-    int xn = 1 + wkey + 5;
-    scr_str(xs, 3, DK_DIM, DK_BG, 0, "Status");
-    scr_str(xd, 3, DK_DIM, DK_BG, 0, "Due");
-    if (wt)
-        right_at(scr_w - 2, 3, DK_DIM, DK_BG, 0, "Time");
-    scr_str(xn, 3, DK_DIM, DK_BG, 0, "Title");
+    list_head(&c, 3);
     g.ltop = g.lsel < g.ltop ? g.lsel : g.lsel >= g.ltop + h ? g.lsel - h + 1 : g.ltop;
     g.ltop = g.ltop > g.nlist - h ? g.nlist - h : g.ltop;
     g.ltop = g.ltop < 0 ? 0 : g.ltop;
-    for (int k = 0; k < h && g.ltop + k < g.nlist; k++) {
-        const item_t *it = &g.b.item[g.list[g.ltop + k]];
-        int           sel = g.ltop + k == g.lsel, bg = sel ? DK_SEL_BG : DK_BG, y = 4 + k, done = is_done(it);
-        const char   *t = it->t.err[0] ? it->t.err : it->t.title;
-        hit(0, y, scr_w, 1, H_ROW, g.ltop + k, 0);
-        if (sel) {
-            scr_fill(0, y, scr_w - 1, 1, bg);
-            scr_str(0, y, DK_ACCENT, bg, P_BOLD, paint_ascii ? "|" : "▌");
-        }
-        scr_str(1, y, sel ? DK_SEL_FG : series(g.b.prj[it->prj].color), bg, P_BOLD, it->key);
-        if (it->running)
-            scr_str(wkey + 2, y, DK_GOOD, bg, P_BOLD, sign(S_RUN));
-        if (it->t.err[0] || PRIO_SIGN[it->t.prio] >= 0)
-            scr_str(wkey + 3, y, it->t.err[0] ? DK_BAD : plain(PRIO_ROLE[it->t.prio]), bg, P_BOLD,
-                    sign(it->t.err[0] ? S_NOTE : PRIO_SIGN[it->t.prio]));
-        scr_text(xn, y, xs - xn - 1, it->t.err[0] ? DK_BAD : sel ? DK_SEL_FG : done ? DK_DIM : DK_TEXT, bg,
-                 sel ? P_BOLD : 0, t, strlen(t));
-        const project_t *p = &g.b.prj[it->prj];
-        const char      *c = it->col < 0 ? it->t.status : p->col[it->col].title;
-        scr_text(xs, y, ws - 1, col_role(p, it->col), bg, 0, c, strlen(c));
-        due_text(&g.b, it, due, sizeof due);
-        scr_text(xd, y, wd - 1, plain(due_role(&g.b, it)), bg, 0, due, strlen(due));
-        time_text(it, time, sizeof time);
-        if (wt)
-            right_at(scr_w - 2, y, plain(time_role(it)), bg, 0, time);
-    }
+    for (int k = 0; k < h && g.ltop + k < g.nlist; k++)
+        list_row(&c, g.ltop + k, 4 + k);
     if (!g.nlist)
         scr_str(1, 4, DK_DIM, DK_BG, 0, g.filter[0] ? "Nothing found; Esc shows all" : "No tasks yet; n makes one");
     if (g.ltop + h < g.nlist) {
@@ -1334,13 +1407,72 @@ static void draw_list(void)
     }
 }
 
+/* What there is to do today in all projects, under headings, and the time of today. */
+static void draw_today(void)
+{
+    static const struct {
+        const char *name;
+        int         role;
+    } PART[T_COUNT] = {{"Late", DK_BAD}, {"Due today", DK_WARN}, {"In progress", DK_ACCENT}, {"Done today", DK_GOOD}};
+    char   s[160], len[24];
+    int    h = bottom() - 5, count[T_COUNT] = {0}, at = 0, lines = 0, day = today();
+    cols_t c = list_cols(0, scr_w - 10);
+    ask_t  q = g.rep.ask;
+    snprintf(s, sizeof s, "%s ", DAY_NAME[day_week(day)]);
+    report_period(&q, s + strlen(s), sizeof s - strlen(s));
+    title_line(s, g.rep.total);
+    list_head(&c, 3);
+    right_at(scr_w - 2, 3, DK_DIM, DK_BG, 0, "Today");
+    for (int i = 0; i < g.nlist; i++)
+        count[part_of(&g.b.item[g.list[i]])]++;
+    /* Every part takes its heading and an empty line before the next one. The heading of
+     * the chosen task is kept on the screen if it is right above it. */
+    for (int i = 0, p = 0, n = 0; p < T_COUNT; n += count[p++]) {
+        lines += count[p] ? (i++ > 0) + 1 : 0;
+        if (g.lsel >= n && g.lsel < n + count[p])
+            at = lines + g.lsel - n;
+        lines += count[p];
+    }
+    int head = g.nlist && (!g.lsel || part_of(&g.b.item[g.list[g.lsel]]) != part_of(&g.b.item[g.list[g.lsel - 1]]));
+    g.ltop = at - head < g.ltop ? at - head : at >= g.ltop + h ? at - h + 1 : g.ltop;
+    g.ltop = g.ltop > lines - h ? lines - h : g.ltop;
+    g.ltop = g.ltop < 0 ? 0 : g.ltop;
+    for (int i = 0, y = 4 - g.ltop, was = -1; i < g.nlist; i++, y++) {
+        const item_t *it = &g.b.item[g.list[i]];
+        int           p = part_of(it);
+        if (p != was) {
+            y += was >= 0;
+            if (y >= 4 && y < 4 + h) {
+                snprintf(s, sizeof s, "%d", count[p]);
+                scr_str(2 + scr_str(1, y, PART[p].role, DK_BG, P_BOLD, PART[p].name), y, DK_DIM, DK_BG, 0, s);
+            }
+            y++;
+            was = p;
+        }
+        if (y < 4 || y >= 4 + h)
+            continue;
+        int bg = list_row(&c, i, y);
+        for (int k = 0; k < g.rep.nrow; k++)
+            if (g.rep.row[k].item == g.list[i]) {
+                len_fmt(len, sizeof len, g.rep.row[k].secs);
+                right_at(scr_w - 2, y, it->running ? DK_GOOD : DK_TEXT, bg, P_BOLD, len);
+            }
+    }
+    if (!g.nlist) {
+        scr_str(1, 4, DK_GOOD, DK_BG, P_BOLD, "Nothing is due and nothing is in progress");
+        scr_str(1, 5, DK_DIM, DK_BG, 0, "Choose what to do on the board (1)");
+    }
+    if (g.ltop + h < lines)
+        scr_str(1, bottom() - 1, DK_DIM, DK_BG, 0, paint_ascii ? "v more" : "↓ more");
+}
+
 /* A heading, a key with what it does, or a sign with what it means. */
 static const struct {
     const char *a, *b;
     int         sgn, role;
 } GUIDE[] = {
     {"Everywhere", NULL, -1, 0},
-    {"1 2 3 4", "the board, the list, the week and the report", -1, 0},
+    {"1 2 3 4 5", "the board, the list, the week, the report and today", -1, 0},
     {"Arrows, h j k l", "choose; also PgUp PgDn Home End", -1, 0},
     {"Enter, Esc", "open, and one step back", -1, 0},
     {"m", "all actions in a menu", -1, 0},
@@ -1677,6 +1809,8 @@ static void draw(void)
             draw_task();
         else if (g.view == V_LIST)
             draw_list();
+        else if (g.view == V_TODAY)
+            draw_today();
         else if (g.view == V_WEEK)
             draw_week();
         else if (g.view == V_DAY)
@@ -1850,6 +1984,8 @@ static int next_key(kev_t *ev)
             wait = 40; /* the rest of a key, or was it Esc? */
         else if (g.runs && !g.first_step)
             wait = (int)(60 - (wall() - g.clock.from.t) % 60) * 1000;
+        else if (g.view == V_TODAY)
+            wait = 60000; /* the day changes */
         int can_load = !g.ask && !g.pop_title && !g.answering;
         if (g.stale && can_load && !g.nbuf)
             wait = 100; /* git and others write many files at a time */
@@ -2015,6 +2151,16 @@ static void move_side(int d)
     if (i < 0)
         return;
     const project_t *p = &g.b.prj[g.b.item[i].prj];
+    if (g.view == V_TODAY) { /* the columns of the board can be those of another project */
+        int c = g.b.item[i].col + d;
+        if (c >= 0 && c < p->ncol) {
+            go(i, c);
+            return;
+        }
+        g.msg[0] = '\0';
+        finish(0, "", "-");
+        return;
+    }
     int at = g.c;
     for (int c = 0; c < g.ncol; c++) /* also of one that the board does not show */
         if (g.b.item[i].col >= 0 && !strcmp(g.col[c].id, p->col[g.b.item[i].col].id))
@@ -2704,6 +2850,8 @@ static void projects(void)
         new_project();
     if (r >= 0) {
         g.prj = r == n - 1 ? g.prj : r - 1;
+        if (g.view == V_TODAY) /* it has all of them, so the board shows the choice */
+            g.view = V_BOARD;
         g.task = 0;
         g.rsel = 0;
         arrange();
@@ -2727,6 +2875,7 @@ static const struct {
             {'2', "2", "The list: all tasks, also those done long ago"},
             {'3', "3", "The week: times by day, where they are changed"},
             {'4', "4", "The report"},
+            {'5', "5", "Today: what is late, due and in progress in all projects"},
             {'1', "1", "The board"},
             {'p', "p", "Priority"},
             {'d', "d", "Due date"},
@@ -2893,7 +3042,7 @@ static void mouse(kev_t ev)
         if (h.kind == H_COL)
             return;
     } else if (h.kind == H_ROW || h.kind == H_CELL) {
-        if (g.view == V_LIST)
+        if (is_list())
             g.lsel = h.a;
         else if (g.view == V_DAY && h.a < g.rep.nslice) {
             g.dsel = h.a;
@@ -2955,8 +3104,8 @@ static int view_key(int k)
 {
     int page = scr_h - 9, step = k == KEY_UP || k == 'k' ? -1 : k == KEY_DOWN || k == 'j' ? 1
                : k == KEY_PGUP ? -page : k == KEY_PGDN ? page : k == KEY_HOME ? -100000 : k == KEY_END ? 100000 : 0;
-    int *sel = g.view == V_LIST ? &g.lsel : g.view == V_WEEK ? &g.wsel : g.view == V_DAY ? &g.dsel : &g.rsel;
-    int  n = g.view == V_LIST ? g.nlist : g.view == V_WEEK ? g.nweek + 1 : g.view == V_DAY ? g.rep.nslice : g.rep.nrow;
+    int *sel = is_list() ? &g.lsel : g.view == V_WEEK ? &g.wsel : g.view == V_DAY ? &g.dsel : &g.rsel;
+    int  n = is_list() ? g.nlist : g.view == V_WEEK ? g.nweek + 1 : g.view == V_DAY ? g.rep.nslice : g.rep.nrow;
     if (step) {
         *sel = *sel + step >= n ? n - 1 : *sel + step;
         *sel = *sel < 0 ? 0 : *sel;
@@ -2966,13 +3115,14 @@ static int view_key(int k)
             memcpy(g.did, g.rep.slice[g.dsel].e->id, sizeof g.did);
         return 1;
     }
-    if (g.view == V_LIST) {
+    if (is_list()) {
+        int list = g.view == V_LIST;
         if (k == KEY_ENTER)
             open_task();
-        else if (k == 'o') {
+        else if (k == 'o' && list) {
             g.order = (g.order + 1) % O_COUNT;
             sums();
-        } else if ((k == KEY_ESC || k == KEY_BS) && g.filter[0]) {
+        } else if ((k == KEY_ESC || k == KEY_BS) && g.filter[0] && list) {
             g.filter[0] = '\0';
             arrange();
             sums();
@@ -3134,6 +3284,7 @@ static void key(kev_t ev)
     case '/': find(); return;
     case '3': show_view(V_WEEK); return;
     case '4': show_view(V_REPORT); return;
+    case '5': show_view(V_TODAY); return;
     case '\t':
         if (g.ngap)
             answer();

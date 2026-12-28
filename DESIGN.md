@@ -8,7 +8,7 @@ starts the clock, and one that leaves it stops the clock.
 It follows the dcnotes model: plain files are the only truth, libc only, a
 single-threaded `poll()` loop, and only changed rows are sent to the terminal.
 
-**Status:** version 0.2.1. All phases of chapter 14 are done, and dcinstall and dcos
+**Status:** version 0.3.0. All phases of chapter 14 are done, and dcinstall and dcos
 know the program.
 Chapter 16 lists what has to be tried or decided.
 
@@ -101,7 +101,7 @@ color = 3
 | `limit.ID` | how many tasks there should be at most | none |
 | `clock` | columns where the clock runs, or `none` | `doing` |
 | `done` | columns of finished tasks | the last one |
-| `color` | 1–8, a color of the theme (chapter 9.7) | from the key |
+| `color` | 1–8, a color of the theme (chapter 9.8) | from the key |
 
 A limit is a reminder: going over it colors the heading and says so, but does not stop
 anyone. A task whose status is not among the columns is shown in an extra column `?` at
@@ -421,7 +421,7 @@ Any key closes it; `n`, `m` and `?` also do what they say.
 ### 9.1 Board (`1`)
 
 ```
- SPARK  1 Board  2 List  3 Week  4 Report                    ● SPARK-42 1:24
+ SPARK  1 Board  2 List  3 Week  4 Report  5 Today           ● SPARK-42 1:24
  Backlog 7            In progress 2/3      Review 1             Done 12
  ───────────────────  ───────────────────  ───────────────────  ───────────────
  SPARK-51 ▲           SPARK-42 ▲ ●         SPARK-39             SPARK-38
@@ -434,7 +434,7 @@ Any key closes it; `n`, `m` and `?` also do what they say.
 ```
 
 - A card has the key, priority, title on at most two lines, and then only what there is:
-  due date, time and estimate, checklist, tags. The colors are in chapter 9.7.
+  due date, time and estimate, checklist, tags. The colors are in chapter 9.8.
 - Columns are equally wide and at least 18 cells. If they do not fit, the board scrolls
   sideways and the edges tell how many are hidden.
 - The done column has only the last 14 days (`done_days`). The rest are in the list.
@@ -446,7 +446,7 @@ Any key closes it; `n`, `m` and `?` also do what they say.
 One task on a row, with columns for key, priority, title, status, due, time and estimate.
 `o` changes the order: by column as on the board, due date, priority, time or number. This is
 the view for many tasks. Finished ones are here too, last, however old they are. A card can
-be moved to another column here, but not up and down. The filter of 9.6 is common with the
+be moved to another column here, but not up and down. The filter of 9.7 is common with the
 board.
 
 ### 9.3 Task (`Enter`)
@@ -499,7 +499,25 @@ than five tasks it says that there are too few to tell.
 A task with two tags is counted in both rows of the report by tag. The total counts it once,
 and the view says so.
 
-### 9.6 Search
+### 9.6 Today (`5`)
+
+What there is to do now, in all projects whatever the board shows. A task is in the first of
+these that it fits:
+
+| Part | Tasks | Order |
+|---|---|---|
+| Late | the due date has passed | the oldest first |
+| Due today | | priority |
+| In progress | in a column with the clock, or the clock runs for it | priority |
+| Done today | `done` is today | as on the board |
+
+The one with the clock is first of those due today and in progress. A row is as in the list,
+and at its end is the time of today; the total is at the top. Keys do what they do in the
+list, except that `/` goes to the list and `P` to the board. `H` and `L` move a task by the
+columns of its own project. The view is read again every minute, so it is right after
+midnight too.
+
+### 9.7 Search
 
 `/` filters the board and the list while you type; from the other views it goes to the list.
 `Enter` keeps the filter, `Esc` ends it, and it is seen under the first line. A word that
@@ -514,7 +532,7 @@ and text, without regard to case. Some words have a meaning:
 | `due:week`, `due:late`, `due:none` | by due date |
 | `-word` | those without it; also before the others |
 
-### 9.7 Colors
+### 9.8 Colors
 
 Colors tell what a thing is and how urgent it is, the same way in the commands and on the
 screen. They come from the roles of the shared themes (`dckit.h`), so every theme works.
@@ -556,7 +574,7 @@ The shared keys of the dc programs mean the same here: `?` `F1` help, `q` `Ctrl-
 
 | Key | Action |
 |---|---|
-| `1`–`4` | board, list, week, report |
+| `1`–`5` | board, list, week, report, today |
 | `Enter` | open the task |
 | `n` | new task in this column: type the title, `Enter` |
 | `H` `L`, `Shift` `←` `→` | move the card to another column |

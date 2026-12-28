@@ -1,5 +1,5 @@
 /* paint.h - colors and safe text for what the commands print. The meaning of
- * the colors is in DESIGN.md, chapter 9.7. */
+ * the colors is in DESIGN.md, chapter 9.8. */
 #ifndef DCB_PAINT_H
 #define DCB_PAINT_H
 
