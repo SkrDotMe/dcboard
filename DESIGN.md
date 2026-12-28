@@ -8,8 +8,8 @@ starts the clock, and one that leaves it stops the clock.
 It follows the dcnotes model: plain files are the only truth, libc only, a
 single-threaded `poll()` loop, and only changed rows are sent to the terminal.
 
-**Status:** version 0.1.0. All phases of chapter 14 are done, except that dcinstall and dcos
-do not know the program yet.
+**Status:** version 0.1.0. All phases of chapter 14 are done, and dcinstall and dcos
+know the program.
 Chapter 16 lists what has to be tried or decided.
 
 ## 1. Goals and scope
@@ -699,15 +699,14 @@ Each phase ends in something that works, with its tests.
 | 2. Clock ✓ | `act.c` `clock.c`, commands `start` `stop` `log` `status` `report` | A week can be recorded and reported without the screen |
 | 3. Board ✓ | the loop, board and task views, new task, moving, undo, editor, themes | It replaces the shell in daily use |
 | 4. Time on screen ✓ | week and report views, correcting entries, questions of chapter 6.3 | A forgotten clock can be put right without an editor |
-| 5. Finish ✓ | list, filters, mouse, help, inotify, manual page, README, screenshots | Version 0.1. Not yet: it is added to dcinstall and dcos |
+| 5. Finish ✓ | list, filters, mouse, help, inotify, manual page, README, screenshots | Version 0.1; it is added to dcinstall and dcos |
 
 The file formats are settled in phase 1. After phase 2 they are used for real for a week
 before the views are made, as changing them later is expensive.
 
 After version 0.1, in this order:
 
-1. **dcinstall and dcos:** they learn the name, and dcos opens it.
-   **dcos:** the running task on the panel, read from `now`. This is a change in dcos.
+1. **dcos:** the running task on the panel, read from `now`. This is a change in dcos.
 2. **git:** `repo = PATH` for a project in the user's own settings. Commits that mention
    `SPARK-42` are shown in the task. `git log` is run directly, not through a shell.
 3. **dcnotes:** `[[note]]` in a task opens it in dcnotes.
