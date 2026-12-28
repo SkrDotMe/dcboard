@@ -1,0 +1,6 @@
+dcboard
+dcboard-debug
+dcboard-test
+dcboard-static
+build/
+__pycache__/

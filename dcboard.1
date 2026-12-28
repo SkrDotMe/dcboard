@@ -1,0 +1,188 @@
+.TH DCBOARD 1 "2026-12-28" "dcboard 0.1.0" "User Commands"
+.SH NAME
+dcboard \- a task board with a clock for the terminal
+.SH SYNOPSIS
+.B dcboard
+.RB [ \-\-board
+.IR DIR ]
+.RI [ PROJECT | TASK ]
+.br
+.B dcboard
+.I COMMAND
+.RI [ OPTION .\|.\|.]
+.RI [ ARGUMENT .\|.\|.]
+.SH DESCRIPTION
+Without a command,
+.B dcboard
+opens the board on the screen, where
+.B ?
+shows the keys.
+.PP
+Tasks are Markdown files in the folder of their project.
+Time is recorded in a text log that is only added to.
+The clock starts when a task moves to a column such as
+.I In progress
+and stops when it leaves it.
+There is one clock at a time.
+.PP
+A task is given by its key, such as
+.BR GARDEN\-5 ,
+or by its number if there is one project or
+.B \-p
+tells which.
+A column is given by its id, its title or the beginning of one.
+.SH COMMANDS
+.TP
+.BR project " [\fIKEY\fR [\fINAME\fR]]"
+List the projects, or make a new one.
+.TP
+.BR add " [\fB\-p\fR \fIPROJECT\fR] [\fB\-c\fR \fICOLUMN\fR] [\fB\-\-due\fR \fIDATE\fR] [\fB\-\-estimate\fR \fITIME\fR] [\fB\-\-priority\fR \fIP\fR] [\fB\-\-tag\fR \fITAG\fR]... \fITITLE\fR"
+Make a task and print its key.
+.TP
+.BR move " \fITASK COLUMN\fR [\fB\-\-top\fR|\fB\-\-bottom\fR]"
+Move a task to another column. The clock follows.
+.TP
+.BR start " \fITASK\fR [\fINOTE\fR]"
+Start the clock. It goes on until
+.B stop
+or another start.
+.TP
+.BR stop " [\fB\-\-at\fR \fI16:30\fR]"
+Stop the clock, also at an earlier time.
+.TP
+.BR log " \fITASK\fR [\fIDAY\fR] \fITIME\fR [\fINOTE\fR]"
+Add time afterwards:
+.BR 45m ,
+.BR 9:00\-10:15 ,
+.BR "yesterday 13\-14:30" ,
+.BR "23.12. 9\-10" .
+.TP
+.BR list " [\fB\-p\fR \fIPROJECT\fR] [\fIFILTER\fR]... [\fB\-\-all\fR] [\fB\-\-json\fR]"
+Tasks by column.
+.B \-\-all
+has also those that were finished long ago.
+.TP
+.BR show " \fITASK\fR [\fB\-\-json\fR]"
+Everything about a task.
+.TP
+.BR status " [\fB\-\-json\fR]"
+The task that the clock runs for. Prints nothing and exits with 3 if no clock runs.
+.TP
+.BR report " [\fB\-p\fR \fIPROJECT\fR] [\fIPERIOD\fR] [\fB\-\-by\fR \fIWHAT\fR] [\fB\-\-round\fR \fI15m\fR] [\fB\-\-csv\fR|\fB\-\-json\fR]"
+Where the time went. The period is
+.BR \-\-week ,
+.BR \-\-last\-week ,
+.BR \-\-month ,
+.B \-\-year
+or
+.BI \-\-from " DAY"
+.RB [ \-\-to
+.IR DAY ].
+.B \-\-by
+takes
+.BR project ,
+.BR task ,
+.BR tag ,
+.B day
+or
+.BR log .
+.TP
+.B check
+Tell what is wrong in the files. Changes nothing.
+.TP
+.BI renumber " FILE"
+Give a task the next free number, when two tasks got the same one on two sides of a
+merge. The time recorded for it follows. Prints the new key.
+.SH OPTIONS
+.TP
+.BI \-\-board " DIR"
+The folder of the board.
+.TP
+.BR \-\-color " \fBauto\fR|\fBalways\fR|\fBnever\fR"
+Colors in the output.
+.TP
+.BR \-\-help ", " \-\-version
+Print help or the version.
+.SH FILTERS
+A task has to match all of the words.
+.TP
+.I word
+in the key, title, tags or text, without regard to case
+.TP
+.BI # tag
+a tag
+.TP
+.BI @ column
+a column
+.TP
+.BI ! priority
+this priority or a higher one:
+.BR low ", " normal ", " high ", " urgent
+.TP
+.BR due:late ", " due:today ", " due:week ", " due:none
+by due date
+.TP
+.BI \- word
+not that; also before the others
+.SH FILES
+.TP
+.I ~/.local/share/dcboard
+The board, if no other is told.
+.TP
+.I ~/.config/dcboard/config
+Settings, lines of
+.BR "key = value" :
+.BR board ,
+.BR auto_clock ,
+.BR away ,
+.BR long_entry ,
+.BR day_start ,
+.BR day_hours ,
+.BR done_days ,
+.BR editor ,
+.BR mouse ,
+.B log
+and
+.BR theme .
+.TP
+.I ~/.config/dc/config
+Settings that the dc programs share.
+.TP
+.I ~/.local/state/dcboard
+The clock that runs, and which logs are of this machine.
+.SH ENVIRONMENT
+.TP
+.B DCBOARD_DIR
+The folder of the board. It goes before a folder
+.I .dcboard
+in the current folder or above it, and before the setting
+.BR board .
+.TP
+.BR VISUAL ", " EDITOR
+The editor for the text of a task, if the settings do not tell one.
+.TP
+.B NO_COLOR
+No colors, if it is set.
+.SH EXIT STATUS
+.TP
+.B 0
+Done.
+.TP
+.B 1
+It failed, or
+.B check
+found something wrong.
+.TP
+.B 2
+Wrong usage.
+.TP
+.B 3
+Not found, or no clock runs.
+.SH EXAMPLES
+.EX
+dcboard project GARDEN "The garden"
+dcboard add \-\-due fri \-\-estimate 2h "Mend the gate"
+dcboard move 1 doing
+dcboard list \(aq#wood\(aq \(aq!high\(aq
+dcboard report \-\-last\-week \-\-round 15m \-\-csv
+.EE
