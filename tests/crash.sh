@@ -4,6 +4,7 @@
 . "$(dirname "$0")/lib.sh"
 export DCBOARD_DIR="$T/b"
 make_base() {
+    mkdir -p "$HOME/.config/dcboard"; echo "auto_clock = yes" >"$HOME/.config/dcboard/config" # both files in one step
     mkdir b; "$BIN" project AB >/dev/null; "$BIN" add one >/dev/null; "$BIN" add two >/dev/null
     "$BIN" move 2 doing >/dev/null
     printf -- '---\ntitle: by hand\n---\n' >b/projects/AB/AB-3.md # its move ranks others too

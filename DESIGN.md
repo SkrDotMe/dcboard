@@ -2,13 +2,13 @@
 
 `dcboard` is a task board with a clock for the Linux terminal, written in C17. It takes
 from Jira what one person needs (projects, numbered tasks, columns, estimates, reports)
-and makes the time tracking part of moving a card: a task that goes to *In progress*
-starts the clock, and one that leaves it stops the clock.
+and adds a clock: one key starts it for a task, and it stops when the task leaves
+*In progress*.
 
 It follows the dcnotes model: plain files are the only truth, libc only, a
 single-threaded `poll()` loop, and only changed rows are sent to the terminal.
 
-**Status:** version 0.3.0. All phases of chapter 14 are done, and dcinstall and dcos
+**Status:** version 0.4.0. All phases of chapter 14 are done, and dcinstall and dcos
 know the program.
 Chapter 16 lists what has to be tried or decided.
 
@@ -16,7 +16,7 @@ Chapter 16 lists what has to be tried or decided.
 
 | Goal | Solution | Target |
 |---|---|---|
-| Recording time takes no effort | The clock follows the card (chapter 6) | No extra key in the usual case |
+| Recording time takes no effort | One key starts the clock, and it stops when its card is finished (chapter 6) | One key in the usual case |
 | Forgotten clocks are found | Sleep, restart and long silence are noticed, and you are asked (chapter 6.3) | Nothing is removed without an answer |
 | The files are the only truth | A Markdown file for each task, a text log for time (chapters 3–5) | No database, no index on disk |
 | Work is never lost | Atomic saves, a log that is only added to, trash, undo (chapter 7) | A crash loses at most the action in progress |
@@ -240,8 +240,8 @@ If that file is lost, a new log is begun and the old one stays as it is.
 
 | Action | The clock |
 |---|---|
-| A task moves to a `clock` column | starts for it; if it ran for another task, that entry ends |
-| The task with the clock leaves the `clock` columns | stops |
+| A task moves to a `clock` column | nothing. With `auto_clock = yes` it starts for the task; if it ran for another task, that entry ends |
+| The task with the clock moves to a column that is not a `clock` column | stops |
 | Another task leaves them | nothing |
 | `Space` on a task without the clock | starts for it, whatever its column; the card does not move |
 | `Space` on the task with the clock | stops; the card stays |
@@ -249,8 +249,8 @@ If that file is lost, a new log is begun and the old one stays as it is.
 | A task is put in the trash | stops if it was for this task |
 
 Every change is told on the last line, such as `SPARK-42 1:24, now SPARK-51`, and `u` takes
-back both the move and the clock. With `auto_clock = no` only `Space` and the commands
-start and stop it.
+back both the move and the clock. A move did start the clock until version 0.4.0, but being
+in progress is not the same as being worked on right now, so that is now a setting.
 
 ### 6.2 The file `now`
 
@@ -345,7 +345,7 @@ not end in a line feed, because of a crash or a full disk, one is written first.
 line is then passed over and the lines after it are whole. A write that fails in the middle
 is taken back, as the lock is held and nobody else has added anything, and is told at once, and the clock on the screen shows what is in the file, not what was meant.
 
-**An action that needs both** (moving a card starts the clock) writes the task first and
+**An action that needs both** (moving a card stops or starts the clock) writes the task first and
 the log then. If the second one fails, the user is told that the card moved but the clock
 did not start. The two cannot be made one atomic step, and a card in the wrong column is
 easier to see than a missing entry, so the order is this one.
@@ -608,7 +608,7 @@ ASCII come from the shared settings of the dc programs unless set here.
 |---|---|---|
 | `board` | the folder of the board | – |
 | `log` | name of the time log of this machine, when it is made | `USER-HOST` |
-| `auto_clock` | the clock follows the card | `yes` |
+| `auto_clock` | a card that comes to a `clock` column starts the clock | `no` |
 | `away` | minutes of silence before a question, 0 = never; at least 5 | `30` |
 | `long_entry` | hours after which an entry is asked about, 0 = never | `10` |
 | `day_start` | when a day changes | `04:00` |
@@ -645,7 +645,7 @@ dcboard renumber FILE                      chapter 8
 
 - `--board DIR` and `--color auto|always|never` go with every command.
 - `add` prints the key of the new task and nothing else, so it can be used in a script.
-- A command follows the same rules as the screen: `move SPARK-42 doing` starts the clock.
+- A command follows the same rules as the screen: `move SPARK-42 done` stops its clock.
 - A task can be given as `42` if there is one project or `-p` says which.
 - `status` prints `SPARK-42 1:24 Mouse lock in the arena`, or nothing when no clock runs.
 - `45m` ends now. A day needs both times, as dcboard does not invent one. Time that has not
@@ -771,7 +771,7 @@ The independent groups run at the same time, so `make -j8 test` takes about a mi
 
 **Decisions to confirm.** The plan assumes the first choice for each:
 
-1. **Moving a card starts the clock by default.** The other choice is that it only asks.
+1. **Moving a card does not start the clock** (decided in 0.4.0). `auto_clock = yes` does it.
 2. **One clock at a time.** Several would make days longer than they were.
 3. **The interface is in English,** as in the other dc programs. The week begins on Monday,
    and dates can be typed as `30.12.` too.

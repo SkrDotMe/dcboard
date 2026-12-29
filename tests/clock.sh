@@ -16,7 +16,20 @@ is "no clock: the code" 3 "$(code status)"
 is "no clock: json" null "$(d status --json)"
 is "nothing to stop" 3 "$(code stop)"
 
-# every row of chapter 6.1
+# a move does not start the clock, but a finished card stops it
+conf() { mkdir -p "$HOME/.config/dcboard"; echo "$1" >"$HOME/.config/dcboard/config"; }
+is "a move starts no clock" "" "$(d move 4 doing | sed 1d)"
+is "a move starts no clock: status" 3 "$(code status)"
+d start 4 >/dev/null
+is "another card comes: the clock goes on" "AB-4 0:00" "$(d move 3 doing >/dev/null; runs)"
+has "the card with the clock is done" "□ AB-4  0:00" "$(d move 4 done)"
+is "it stopped" 3 "$(code status)"
+conf 'auto_clock = no'
+is "auto_clock = no is the same" "" "$(d move 4 doing | sed 1d)"
+d move 3 backlog >/dev/null; d move 4 backlog >/dev/null
+conf 'auto_clock = yes'
+
+# every row of chapter 6.1, when a move starts it too
 has "a card to the clock column starts it" "● AB-1  the clock runs" "$(d move 1 doing)"
 at "2026-12-23 10:24"
 is "status" "AB-1 1:24 task 1" "$(d status)"
@@ -37,10 +50,7 @@ at "2026-12-23 11:00"
 has "stop" "□ AB-3  0:30" "$(d stop)"
 ok "there is no file now" test ! -e "$NOWFILE"
 has "the note" "a note" "$(d show 3)"
-is "auto_clock = no" "" "$(mkdir -p "$HOME/.config/dcboard"; echo 'auto_clock = no' >"$HOME/.config/dcboard/config"; d move 4 doing | sed 1d)"
-d start 4 >/dev/null; d move 4 done >/dev/null
-is "auto_clock = no: goes on" "AB-4 0:00" "$(runs)"
-d stop >/dev/null; rm "$HOME/.config/dcboard/config"
+rm "$HOME/.config/dcboard/config"
 
 # stopping afterwards
 d start 1 >/dev/null; at "2026-12-24 08:00"

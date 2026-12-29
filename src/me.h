@@ -10,7 +10,7 @@ typedef struct {
     char log[128];
     char editor[256]; /* "" if not told */
     int  day_secs, done_days;
-    int  auto_clock;
+    int  auto_clock; /* a card that comes to a clock column starts it */
     int  mouse; /* -1 = as in the settings that the dc programs share */
     int  day_start; /* minutes after midnight */
     int  away, long_entry; /* seconds before a question, 0 = never */

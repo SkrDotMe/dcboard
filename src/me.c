@@ -21,7 +21,7 @@ void me_load(me_t *m)
 {
     char    v[64];
     int64_t secs;
-    *m = (me_t){.day_secs = 27000, .done_days = 14, .auto_clock = 1, .mouse = -1, .day_start = 240,
+    *m = (me_t){.day_secs = 27000, .done_days = 14, .mouse = -1, .day_start = 240,
                 .away = 1800, .long_entry = 36000};
     dk_own_path(m->config, sizeof m->config, "dcboard");
     if (!m->config[0])

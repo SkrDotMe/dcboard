@@ -1,6 +1,6 @@
 # dcboard
 
-A task board with a clock for the Linux terminal: projects, numbered tasks, columns, estimates and reports, for one person. Recording time is a part of moving a card: a task that goes to *In progress* starts the clock, and one that leaves it stops the clock.
+A task board with a clock for the Linux terminal: projects, numbered tasks, columns, estimates and reports, for one person. `Space` starts the clock for a task, and it stops by itself when the card moves on from *In progress*.
 
 ![The board of a project: four columns of cards, and the clock of the running task at the top right](docs/board.png)
 
@@ -98,7 +98,7 @@ The board shows the tasks finished in the last 14 days. The list has all of them
 
 ## Time
 
-There is one clock. It follows the cards between columns, and `Space` starts and stops it for any task. Set `auto_clock = no` to use only `Space`.
+There is one clock. `Space` starts and stops it for any task, and it stops when its task moves to a column such as *Review* or *Done*. Moving a card never starts it, unless you set `auto_clock = yes`: then a card that comes to *In progress* starts the clock.
 
 ![The week: a row for each task, a column for each day, and the time of each task against its estimate](docs/week.png)
 
@@ -116,7 +116,7 @@ The report shows where the time went by project, task, tag, day or log, for a we
 
 ```bash
 dcboard add -p GARDEN --due fri --estimate 2h --tag wood "Mend the gate"   # prints the key
-dcboard move 5 doing               # the clock starts; a number is enough with one project
+dcboard move 5 doing               # a number is enough with one project
 dcboard start 3 "a first look"      # the clock goes to another task
 dcboard stop --at 16:30
 dcboard log 5 yesterday 13-14:30 "the lower hinge"
@@ -183,7 +183,7 @@ The file `~/.config/dcboard/config`, with lines of the form `key = value`:
 | Key | Meaning | Default |
 | --- | --- | --- |
 | `board` | Folder of the board | `~/.local/share/dcboard` |
-| `auto_clock` | `no`: the clock does not follow the cards | `yes` |
+| `auto_clock` | `yes`: a card that comes to *In progress* starts the clock | `no` |
 | `away` | Minutes of silence before a question, at least 5; `0` = never | `30` |
 | `long_entry` | Hours after which a running entry is asked about; `0` = never | `10` |
 | `day_start` | When a day changes | `04:00` |

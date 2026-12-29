@@ -55,7 +55,9 @@ def make():
     shutil.rmtree(D, ignore_errors=True)
     shutil.rmtree(T + "/home", ignore_errors=True)
     os.makedirs(D)
-    os.makedirs(T + "/home")
+    os.makedirs(T + "/home/.config/dcboard")
+    with open(T + "/home/.config/dcboard/config", "w") as g:
+        g.write("auto_clock = yes\n")  # a move and the clock in one step
     sh("project", "AB", "Things")
     for i in range(1, 5):
         sh("add", f"task {i}", "-p", "AB")
@@ -75,7 +77,25 @@ def f(i):
     return files()[f"AB-{i}.md"].decode()
 
 
+def by_hand():
+    """Without the setting a move does not start the clock, but it stops it."""
+    make()
+    os.remove(T + "/home/.config/dcboard/config")
+    t = Term([BIN, "AB"], ENV)
+    s = t.key("L")
+    ok("a move alone", "AB-1 → In progress" in s and "●" not in s, s)
+    ok("no clock", sh("status") == "" and "status: doing" in f(1), sh("status"))
+    has("Space starts it", "● AB-1 0:00", t.key("Space").split("\n")[0])
+    t.key("L")
+    ok("it stops when the card leaves", sh("status") == "" and "status: review" in f(1), sh("status"))
+    t.key("u")
+    has("undo: it runs again", "AB-1 0:00", sh("status"))
+    t.key("q")
+    t.close()
+
+
 def keys():
+    by_hand()
     make()
     start = files()
     t = Term([BIN, "AB"], ENV)
@@ -609,7 +629,7 @@ def begun(conf=None):
     """AB-1 has the clock from 11:00 on, and dcboard is open."""
     make()
     if conf:
-        os.makedirs(T + "/home/.config/dcboard")
+        os.makedirs(T + "/home/.config/dcboard", exist_ok=True)
         with open(T + "/home/.config/dcboard/config", "w") as f:
             f.write(conf)
     sh("start", "1", "the note")

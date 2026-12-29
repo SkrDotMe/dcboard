@@ -1,4 +1,4 @@
-.TH DCBOARD 1 "2026-12-28" "dcboard 0.3.0" "User Commands"
+.TH DCBOARD 1 "2026-12-29" "dcboard 0.4.0" "User Commands"
 .SH NAME
 dcboard \- a task board with a clock for the terminal
 .SH SYNOPSIS
@@ -21,9 +21,14 @@ If there is no board yet, it asks for the name of the first one, makes it and te
 .PP
 Tasks are Markdown files in the folder of their project.
 Time is recorded in a text log that is only added to.
-The clock starts when a task moves to a column such as
-.I In progress
-and stops when it leaves it.
+The clock is started for a task by hand, and it stops when the task moves to a column such as
+.I Done
+or
+.IR Review .
+With the setting
+.B auto_clock = yes
+it also starts when a task moves to
+.IR "In progress" .
 There is one clock at a time.
 .PP
 A task is given by its key, such as
@@ -41,7 +46,7 @@ List the projects, or make a new one.
 Make a task and print its key.
 .TP
 .BR move " \fITASK COLUMN\fR [\fB\-\-top\fR|\fB\-\-bottom\fR]"
-Move a task to another column. The clock follows.
+Move a task to another column. Its clock stops if the column is not one for work.
 .TP
 .BR start " \fITASK\fR [\fINOTE\fR]"
 Start the clock. It goes on until

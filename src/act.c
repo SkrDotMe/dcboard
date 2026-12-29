@@ -178,12 +178,12 @@ int act_move(board_t *b, const me_t *m, int item, int col, int place, tick_t *k,
              was >= 0 ? p->col[was].id
              : id_valid(it->t.status, strlen(it->t.status), 32) ? it->t.status : "unknown");
     snprintf(r.is, sizeof r.is, "%s", p->col[col].id);
-    /* The clock follows the card: chapter 6.1. */
+    /* It stops when its card leaves, but starts for one only if that is asked for: chapter 6.1. */
     const entry_t *e = clock_open(b);
     int            mine = e && e->item == item, what = CLOCK_LEAVE;
     if (m->auto_clock && p->col[col].clock && !mine)
         what = item;
-    else if (m->auto_clock && !p->col[col].clock && mine)
+    else if (!p->col[col].clock && mine)
         what = CLOCK_STOP;
     if (clock_do(b, m, what, b->now, NULL, &r, k, &late)) {
         snprintf(msg, size, "%s moved, but the time log could not be written%s: %s", it->key,
